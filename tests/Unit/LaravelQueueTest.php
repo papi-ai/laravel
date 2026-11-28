@@ -12,6 +12,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Queue\Queue as QueueConnection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -20,6 +21,7 @@ use PapiAI\Core\Agent;
 use PapiAI\Core\AgentJob;
 use PapiAI\Core\Contracts\QueueInterface;
 use PapiAI\Core\JobStatus;
+use PapiAI\Core\Response;
 use PapiAI\Laravel\Queue\LaravelQueue;
 
 describe('LaravelQueue', function (): void {
@@ -45,6 +47,7 @@ describe('LaravelQueue', function (): void {
             })
             ->andReturnTrue();
 
+        Queue::shouldReceive('connection')->andReturn(Mockery::mock(QueueConnection::class));
         Queue::shouldReceive('push')
             ->once()
             ->withArgs(function ($closure, $data, $queueName) {
@@ -142,6 +145,7 @@ describe('LaravelQueue', function (): void {
             ->once()
             ->andReturnTrue();
 
+        Queue::shouldReceive('connection')->andReturn(Mockery::mock(QueueConnection::class));
         Queue::shouldReceive('push')
             ->once()
             ->withArgs(function ($closure, $data, $queueName) {
@@ -149,6 +153,57 @@ describe('LaravelQueue', function (): void {
             });
 
         $queue->dispatch($job);
+    });
+
+    describe('on a queue served by a worker', function (): void {
+        beforeEach(function (): void {
+            $this->app['config']->set('queue.default', 'database');
+            Schema::create('jobs', function (Blueprint $table): void {
+                $table->bigIncrements('id');
+                $table->string('queue')->index();
+                $table->longText('payload');
+                $table->unsignedTinyInteger('attempts');
+                $table->unsignedInteger('reserved_at')->nullable();
+                $table->unsignedInteger('available_at');
+                $table->unsignedInteger('created_at');
+            });
+            Schema::create('papi_jobs', function (Blueprint $table): void {
+                $table->uuid('id')->primary();
+                $table->string('status');
+                $table->text('payload');
+                $table->text('result')->nullable();
+                $table->text('error')->nullable();
+                $table->timestamps();
+            });
+            $this->flaky = new class () {
+                public int $runs = 0;
+
+                public function run(string $prompt, array $options = []): Response
+                {
+                    if (++$this->runs === 1) {
+                        throw new RuntimeException('Overloaded');
+                    }
+
+                    return new Response(text: 'Lisbon');
+                }
+            };
+            $this->app->instance('app.flaky_agent', $this->flaky);
+        });
+
+        it('lets the worker see a failure, so the job is retried as the worker is told to', function (): void {
+            $queue = $this->app->make(QueueInterface::class);
+            $jobId = $queue->dispatch(new AgentJob('app.flaky_agent', 'Capital of Portugal?'));
+
+            $this->artisan('queue:work', ['--once' => true, '--tries' => 2, '--sleep' => 0]);
+            $afterFirstAttempt = $queue->status($jobId);
+            $this->artisan('queue:work', ['--once' => true, '--tries' => 2, '--sleep' => 0]);
+
+            expect($afterFirstAttempt->isFailed())->toBeTrue();
+            expect($afterFirstAttempt->error)->toBe('Overloaded');
+            expect($this->flaky->runs)->toBe(2);
+            expect($queue->status($jobId)->isCompleted())->toBeTrue();
+            expect($queue->status($jobId)->result?->text)->toBe('Lisbon');
+        });
     });
 
     describe('on a sync queue', function (): void {
