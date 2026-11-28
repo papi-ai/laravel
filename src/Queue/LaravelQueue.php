@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace PapiAI\Laravel\Queue;
 
+use Illuminate\Queue\SyncQueue;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -47,7 +48,10 @@ class LaravelQueue implements QueueInterface
      * Creates a tracking record in the database, then pushes the job onto
      * the configured queue. The queued closure resolves the agent from the
      * container, runs the prompt, and updates the tracking record with the
-     * result or error.
+     * result or error. On a queue served by a worker a failure is also
+     * rethrown, so the worker retries the job as its `--tries` says and
+     * records it in `failed_jobs` when every attempt fails. On the sync
+     * connection the failure is reported through status() only.
      *
      * @param AgentJob $job The agent job containing prompt, agent class, and options
      *
@@ -67,7 +71,9 @@ class LaravelQueue implements QueueInterface
             'updated_at' => now(),
         ]);
 
-        Queue::push(function () use ($jobId, $job): void {
+        $servedByAWorker = !Queue::connection() instanceof SyncQueue;
+
+        Queue::push(function () use ($jobId, $job, $servedByAWorker): void {
             DB::table($this->table)
                 ->where('id', $jobId)
                 ->update(['status' => JobStatus::RUNNING, 'updated_at' => now()]);
@@ -93,6 +99,10 @@ class LaravelQueue implements QueueInterface
                         'error' => $e->getMessage(),
                         'updated_at' => now(),
                     ]);
+
+                if ($servedByAWorker) {
+                    throw $e;
+                }
             }
         }, '', $this->queue);
 

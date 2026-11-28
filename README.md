@@ -186,6 +186,8 @@ if ($status->isCompleted()) {
 }
 ```
 
+A job that fails is recorded as failed and, on a queue served by a worker, also fails for the worker, so it is retried as `--tries` says and lands in `failed_jobs` when every attempt fails. On the `sync` connection the failure is reported through `status()` only.
+
 The queue tracks jobs in the `papi_jobs` table, and keeps the answer's text (not its usage or tool calls):
 
 ```php
@@ -198,6 +200,10 @@ Schema::create('papi_jobs', function (Blueprint $table) {
     $table->timestamps();
 });
 ```
+
+## Upgrading to 0.16.1
+
+- A queued job that fails now also fails for the queue worker, after its failure is recorded in `papi_jobs`. The worker retries it as `--tries` says, and it lands in `failed_jobs` when every attempt fails. Before, the worker saw every job as done. On the `sync` connection nothing changes.
 
 ## Upgrading to 0.16
 
