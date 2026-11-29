@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace PapiAI\Laravel\Queue;
 
+use DateTimeInterface;
 use Illuminate\Queue\SyncQueue;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -136,5 +137,15 @@ class LaravelQueue implements QueueInterface
             result: isset($record->result) ? new Response(text: json_decode($record->result, true, flags: JSON_THROW_ON_ERROR)) : null,
             error: $record->error ?? null,
         );
+    }
+
+    /**
+     * Delete the records of jobs that last changed before the given moment, whatever became of them.
+     *
+     * @return int How many records were deleted
+     */
+    public function prune(DateTimeInterface $before): int
+    {
+        return DB::table($this->table)->where('updated_at', '<', $before)->delete();
     }
 }

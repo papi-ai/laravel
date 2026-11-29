@@ -8,9 +8,22 @@ Install the bridge and at least one provider:
 
 ```bash
 composer require papi-ai/laravel papi-ai/anthropic
+php artisan migrate
 ```
 
-The service provider is auto-discovered by Laravel. No manual registration needed.
+The service provider is auto-discovered by Laravel. `migrate` creates the two tables the bridge
+keeps its rows in: `papi_jobs` for queued agent jobs and `papi_conversations` for the Eloquent
+conversation store. A table that already exists is left as it is.
+
+Two more commands are there for when you need them:
+
+```bash
+php artisan vendor:publish --tag=papi-config      # config/papi.php, to change a setting
+php artisan vendor:publish --tag=papi-migrations  # the two migrations, to change the tables
+```
+
+To give the tables other names, set `queue.table` and `conversation.table` in `config/papi.php`
+before you migrate.
 
 ## Configuration
 
@@ -26,7 +39,8 @@ php artisan vendor:publish --tag=papi-config
 - **`providers`**: one entry per provider, holding the settings that provider takes
 - **`agent`**: the agent's instructions and output ceiling
 - **`middleware`**: middleware classes applied to the agent
-- **`conversation`**: file-based or Eloquent-based storage
+- **`conversation`**: file-based or Eloquent-based storage, and the table of the Eloquent one
+- **`queue`**: the table queued agent jobs are tracked in
 
 ### Providers
 
@@ -151,15 +165,10 @@ Switch to Eloquent-based storage in `config/papi.php`:
 ],
 ```
 
-The Eloquent store uses the `papi_conversations` table. Create a migration:
-
-```php
-Schema::create('papi_conversations', function (Blueprint $table) {
-    $table->string('id')->primary();
-    $table->json('data');
-    $table->timestamp('updated_at')->nullable();
-});
-```
+The Eloquent store keeps each conversation as JSON in the table that `conversation.table` names,
+`papi_conversations` unless you change it. The package's migration creates it with an `id` (string,
+primary key), `data` (JSON) and `updated_at`. A conversation stays there until the application
+deletes it with the store's `delete()`.
 
 ### Queue Integration
 
@@ -184,17 +193,18 @@ if ($status->isCompleted()) {
 }
 ```
 
-The queue tracks jobs in the `papi_jobs` table, and keeps the answer's text (not its usage or tool calls):
+The queue tracks jobs in the table that `queue.table` names, `papi_jobs` unless you change it,
+and keeps the answer's text (not its usage or tool calls). The package's migration creates it with
+an `id` (UUID, primary key), `status`, `payload`, `result`, `error` and timestamps.
+
+The rows hold prompts and answers, and nothing removes them until you prune them.
+`papi:prune-jobs` deletes the jobs that last changed more than a day ago, or more than `--hours`
+ago, whatever became of them. Schedule it:
 
 ```php
-Schema::create('papi_jobs', function (Blueprint $table) {
-    $table->uuid('id')->primary();
-    $table->string('status');
-    $table->text('payload');
-    $table->text('result')->nullable();
-    $table->text('error')->nullable();
-    $table->timestamps();
-});
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('papi:prune-jobs --hours=48')->daily();
 ```
 
 ## Requirements

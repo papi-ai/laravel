@@ -167,14 +167,7 @@ describe('LaravelQueue', function (): void {
                 $table->unsignedInteger('available_at');
                 $table->unsignedInteger('created_at');
             });
-            Schema::create('papi_jobs', function (Blueprint $table): void {
-                $table->uuid('id')->primary();
-                $table->string('status');
-                $table->text('payload');
-                $table->text('result')->nullable();
-                $table->text('error')->nullable();
-                $table->timestamps();
-            });
+            $this->artisan('migrate');
             $this->flaky = new class () {
                 public int $runs = 0;
 
@@ -209,14 +202,7 @@ describe('LaravelQueue', function (): void {
     describe('on a sync queue', function (): void {
         beforeEach(function (): void {
             $this->app['config']->set('queue.default', 'sync');
-            Schema::create('papi_jobs', function (Blueprint $table): void {
-                $table->uuid('id')->primary();
-                $table->string('status');
-                $table->text('payload');
-                $table->text('result')->nullable();
-                $table->text('error')->nullable();
-                $table->timestamps();
-            });
+            $this->artisan('migrate');
         });
 
         it('runs the job on the agent it names and records the answer', function (): void {
