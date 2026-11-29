@@ -25,6 +25,7 @@ use PapiAI\Core\Contracts\QueueInterface;
 use PapiAI\Core\Factory\ComposerDiscovery;
 use PapiAI\Core\Factory\ProviderRegistry;
 use PapiAI\Core\Storage\FileConversationStore;
+use PapiAI\Laravel\Console\PruneJobsCommand;
 use PapiAI\Laravel\Queue\LaravelQueue;
 use PapiAI\Laravel\Storage\EloquentConversationStore;
 
@@ -33,6 +34,7 @@ use PapiAI\Laravel\Storage\EloquentConversationStore;
  *
  * Binds the default provider (`papi`, ProviderInterface), an agent on it (`papi.agent`,
  * AgentInterface, Agent), the queue and the conversation store, all from `config/papi.php`.
+ * Offers the migrations for the tables of the queue and the Eloquent store for publishing.
  */
 class PapiServiceProvider extends ServiceProvider
 {
@@ -41,6 +43,14 @@ class PapiServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__ . '/../config/papi.php' => config_path('papi.php'),
         ], 'papi-config');
+
+        $this->publishes([
+            __DIR__ . '/../database/migrations' => database_path('migrations'),
+        ], 'papi-migrations');
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([PruneJobsCommand::class]);
+        }
     }
 
     public function register(): void
@@ -94,14 +104,20 @@ class PapiServiceProvider extends ServiceProvider
 
     private function bindQueueAndConversationStore(): void
     {
+        $this->app->bind(LaravelQueue::class, static function (Application $app): LaravelQueue {
+            /** @var string $table */
+            $table = $app->make('config')->get('papi.queue.table', 'papi_jobs');
+
+            return new LaravelQueue(table: $table);
+        });
         $this->app->bind(QueueInterface::class, LaravelQueue::class);
 
         $this->app->bind(ConversationStoreInterface::class, static function (Application $app): ConversationStoreInterface {
-            /** @var array{store: string, path?: string} $conversation */
+            /** @var array{store: string, path?: string, table?: string} $conversation */
             $conversation = $app->make('config')->get('papi.conversation');
 
             if ($conversation['store'] === 'eloquent') {
-                return new EloquentConversationStore();
+                return new EloquentConversationStore($conversation['table'] ?? 'papi_conversations');
             }
 
             return new FileConversationStore($conversation['path'] ?? storage_path('papi/conversations'));

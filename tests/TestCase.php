@@ -30,6 +30,20 @@ abstract class TestCase extends OrchestraTestCase
         return [PapiServiceProvider::class];
     }
 
+    /**
+     * Runs the package's migrations from where they ship, as an application does once it has
+     * published them.
+     */
+    protected function createPackageTables(): void
+    {
+        $this->artisan('migrate', ['--path' => $this->packageMigrations(), '--realpath' => true])->assertSuccessful();
+    }
+
+    protected function packageMigrations(): string
+    {
+        return dirname(__DIR__) . '/database/migrations';
+    }
+
     protected function defineEnvironment($app): void
     {
         $app['config']->set('papi.default', 'test');

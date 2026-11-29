@@ -14,6 +14,19 @@ composer require papi-ai/laravel papi-ai/anthropic
 
 The service provider is auto-discovered by Laravel. No manual registration needed.
 
+The queue and the Eloquent conversation store each keep their rows in a table. If you use either,
+publish the package's migrations and run them:
+
+```bash
+php artisan vendor:publish --tag=papi-migrations
+php artisan migrate
+```
+
+That copies two migrations into `database/migrations`: one for `papi_jobs` (queued agent jobs) and
+one for `papi_conversations` (the Eloquent store). Delete the one you do not need before you
+migrate. To give a table another name, set `queue.table` or `conversation.table` in
+`config/papi.php` first. A table that already exists is left as it is.
+
 ## Configuration
 
 Publish the configuration file:
@@ -28,7 +41,8 @@ php artisan vendor:publish --tag=papi-config
 - **`providers`**: one entry per provider, holding the settings that provider takes
 - **`agent`**: the agent's instructions and output ceiling
 - **`middleware`**: middleware classes applied to the agent
-- **`conversation`**: file-based or Eloquent-based storage
+- **`conversation`**: file-based or Eloquent-based storage, and the table of the Eloquent one
+- **`queue`**: the table queued agent jobs are tracked in
 
 ### Providers
 
@@ -153,15 +167,11 @@ Switch to Eloquent-based storage in `config/papi.php`:
 ],
 ```
 
-The Eloquent store uses the `papi_conversations` table. Create a migration:
-
-```php
-Schema::create('papi_conversations', function (Blueprint $table) {
-    $table->string('id')->primary();
-    $table->json('data');
-    $table->timestamp('updated_at')->nullable();
-});
-```
+The Eloquent store keeps each conversation as JSON in the table that `conversation.table` names,
+`papi_conversations` unless you change it. The package's migration, once
+[published](#installation), creates it with an `id` (string, primary key), `data` (JSON) and
+`updated_at`. A conversation stays there until the application deletes it with the store's
+`delete()`.
 
 ### Queue Integration
 
@@ -188,18 +198,26 @@ if ($status->isCompleted()) {
 
 A job that fails is recorded as failed and, on a queue served by a worker, also fails for the worker, so it is retried as `--tries` says and lands in `failed_jobs` when every attempt fails. On the `sync` connection the failure is reported through `status()` only.
 
-The queue tracks jobs in the `papi_jobs` table, and keeps the answer's text (not its usage or tool calls):
+The queue tracks jobs in the table that `queue.table` names, `papi_jobs` unless you change it,
+and keeps the answer's text (not its usage or tool calls). The package's migration, once
+[published](#installation), creates it with an `id` (UUID, primary key), `status`, `payload`,
+`result`, `error` and timestamps.
+
+The rows hold prompts and answers, and nothing removes them until you prune them.
+`papi:prune-jobs` deletes the jobs that last changed more than a day ago, or more than `--hours`
+ago, whatever became of them. Schedule it:
 
 ```php
-Schema::create('papi_jobs', function (Blueprint $table) {
-    $table->uuid('id')->primary();
-    $table->string('status');
-    $table->text('payload');
-    $table->text('result')->nullable();
-    $table->text('error')->nullable();
-    $table->timestamps();
-});
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('papi:prune-jobs --hours=48')->daily();
 ```
+
+## Upgrading to 0.16.2
+
+- The package now ships the migrations for `papi_jobs` and `papi_conversations`: `php artisan vendor:publish --tag=papi-migrations` copies them into the application. An application that wrote its own has nothing to do.
+- The table names come from `queue.table` and `conversation.table` in `config/papi.php`. A config published earlier has neither and keeps the usual names.
+- `papi:prune-jobs` is new. Until it is scheduled, the rows of `papi_jobs` are kept for ever, as before.
 
 ## Upgrading to 0.16.1
 
