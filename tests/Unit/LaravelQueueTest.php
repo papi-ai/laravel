@@ -167,7 +167,7 @@ describe('LaravelQueue', function (): void {
                 $table->unsignedInteger('available_at');
                 $table->unsignedInteger('created_at');
             });
-            $this->artisan('migrate');
+            $this->createPackageTables();
             $this->flaky = new class () {
                 public int $runs = 0;
 
@@ -202,7 +202,7 @@ describe('LaravelQueue', function (): void {
     describe('on a sync queue', function (): void {
         beforeEach(function (): void {
             $this->app['config']->set('queue.default', 'sync');
-            $this->artisan('migrate');
+            $this->createPackageTables();
         });
 
         it('runs the job on the agent it names and records the answer', function (): void {

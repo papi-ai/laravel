@@ -8,22 +8,22 @@ Install the bridge and at least one provider:
 
 ```bash
 composer require papi-ai/laravel papi-ai/anthropic
+```
+
+The service provider is auto-discovered by Laravel. No manual registration needed.
+
+The queue and the Eloquent conversation store each keep their rows in a table. If you use either,
+publish the package's migrations and run them:
+
+```bash
+php artisan vendor:publish --tag=papi-migrations
 php artisan migrate
 ```
 
-The service provider is auto-discovered by Laravel. `migrate` creates the two tables the bridge
-keeps its rows in: `papi_jobs` for queued agent jobs and `papi_conversations` for the Eloquent
-conversation store. A table that already exists is left as it is.
-
-Two more commands are there for when you need them:
-
-```bash
-php artisan vendor:publish --tag=papi-config      # config/papi.php, to change a setting
-php artisan vendor:publish --tag=papi-migrations  # the two migrations, to change the tables
-```
-
-To give the tables other names, set `queue.table` and `conversation.table` in `config/papi.php`
-before you migrate.
+That copies two migrations into `database/migrations`: one for `papi_jobs` (queued agent jobs) and
+one for `papi_conversations` (the Eloquent store). Delete the one you do not need before you
+migrate. To give a table another name, set `queue.table` or `conversation.table` in
+`config/papi.php` first. A table that already exists is left as it is.
 
 ## Configuration
 
@@ -166,9 +166,10 @@ Switch to Eloquent-based storage in `config/papi.php`:
 ```
 
 The Eloquent store keeps each conversation as JSON in the table that `conversation.table` names,
-`papi_conversations` unless you change it. The package's migration creates it with an `id` (string,
-primary key), `data` (JSON) and `updated_at`. A conversation stays there until the application
-deletes it with the store's `delete()`.
+`papi_conversations` unless you change it. The package's migration, once
+[published](#installation), creates it with an `id` (string, primary key), `data` (JSON) and
+`updated_at`. A conversation stays there until the application deletes it with the store's
+`delete()`.
 
 ### Queue Integration
 
@@ -194,8 +195,9 @@ if ($status->isCompleted()) {
 ```
 
 The queue tracks jobs in the table that `queue.table` names, `papi_jobs` unless you change it,
-and keeps the answer's text (not its usage or tool calls). The package's migration creates it with
-an `id` (UUID, primary key), `status`, `payload`, `result`, `error` and timestamps.
+and keeps the answer's text (not its usage or tool calls). The package's migration, once
+[published](#installation), creates it with an `id` (UUID, primary key), `status`, `payload`,
+`result`, `error` and timestamps.
 
 The rows hold prompts and answers, and nothing removes them until you prune them.
 `papi:prune-jobs` deletes the jobs that last changed more than a day ago, or more than `--hours`

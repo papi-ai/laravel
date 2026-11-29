@@ -32,7 +32,7 @@ function trackedJob(string $id, DateTimeInterface $lastChanged, array $with = []
 
 describe('papi:prune-jobs', function (): void {
     beforeEach(function (): void {
-        $this->artisan('migrate');
+        $this->createPackageTables();
     });
 
     it('deletes the jobs that last changed more than a day ago', function (): void {
@@ -77,7 +77,7 @@ describe('papi:prune-jobs', function (): void {
 describe('LaravelQueue pruning', function (): void {
     it('prunes the table it was given', function (): void {
         $this->app['config']->set('papi.queue.table', 'agent_jobs');
-        $this->artisan('migrate');
+        $this->createPackageTables();
         trackedJob('old', now()->subDays(3), ['table' => 'agent_jobs']);
 
         $this->artisan('papi:prune-jobs')->assertSuccessful();
@@ -86,7 +86,7 @@ describe('LaravelQueue pruning', function (): void {
     });
 
     it('reports how many it deleted', function (): void {
-        $this->artisan('migrate');
+        $this->createPackageTables();
         trackedJob('a', now()->subDays(3));
         trackedJob('b', now()->subDays(2));
         trackedJob('c', now());

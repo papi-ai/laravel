@@ -34,7 +34,7 @@ use PapiAI\Laravel\Storage\EloquentConversationStore;
  *
  * Binds the default provider (`papi`, ProviderInterface), an agent on it (`papi.agent`,
  * AgentInterface, Agent), the queue and the conversation store, all from `config/papi.php`.
- * Loads the migrations for the tables the queue and the Eloquent store keep their rows in.
+ * Offers the migrations for the tables of the queue and the Eloquent store for publishing.
  */
 class PapiServiceProvider extends ServiceProvider
 {
@@ -47,7 +47,6 @@ class PapiServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__ . '/../database/migrations' => database_path('migrations'),
         ], 'papi-migrations');
-        $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
 
         if ($this->app->runningInConsole()) {
             $this->commands([PruneJobsCommand::class]);

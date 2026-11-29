@@ -103,7 +103,7 @@ return [
     |
     | Configure how conversations are stored. Supported stores: "file", "eloquent".
     | The eloquent store keeps them in "table", which the package's migration
-    | creates.
+    | creates once published (vendor:publish --tag=papi-migrations).
     |
     */
     'conversation' => [
@@ -118,8 +118,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | Queued agent jobs are tracked in "table", which the package's migration
-    | creates. Its rows hold prompts and answers: schedule papi:prune-jobs to
-    | delete the old ones.
+    | creates once published (vendor:publish --tag=papi-migrations). Its rows
+    | hold prompts and answers: schedule papi:prune-jobs to delete the old ones.
     |
     */
     'queue' => [
