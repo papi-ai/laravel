@@ -29,6 +29,9 @@ return [
     |   replay_thinking, compact_at,
     |   clear_tool_results_at         anthropic
     |   api_version                   openai, azure-openai
+    |   connect_timeout, timeout,     every provider, in seconds: 10 to connect,
+    |   stream_idle_timeout           600 for a whole call that is not a stream,
+    |                                 300 of silence on a stream
     |
     | To configure one provider twice, give the second entry a name of your
     | own and a "driver": the provider's factory class, such as
