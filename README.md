@@ -64,6 +64,17 @@ Leave `model` out to get the provider's current default. Add any other setting t
 ],
 ```
 
+Every provider also takes its timeouts, in seconds. A call is given up on after `connect_timeout` (10) without a connection or `timeout` (600) in all, and a stream after `stream_idle_timeout` (300) of silence. The provider then throws `PapiAI\Core\Exception\TimeoutException`:
+
+```php
+'anthropic' => [
+    'api_key' => env('ANTHROPIC_API_KEY'),
+    'connect_timeout' => 5,
+    'timeout' => 120,
+    'stream_idle_timeout' => 60,
+],
+```
+
 An entry with a `driver` can take any name, which is how one provider is configured twice. The driver is the provider's factory class; a provider class works too, built by the factory beside it:
 
 ```php
@@ -212,6 +223,10 @@ use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('papi:prune-jobs --hours=48')->daily();
 ```
+
+## Upgrading to 0.16.3
+
+- Nothing changes in the bridge. The `connect_timeout`, `timeout` and `stream_idle_timeout` settings are taken by provider packages that require `papi-ai/papi-core` ^0.15.12; an older provider refuses them as unknown.
 
 ## Upgrading to 0.16.2
 
