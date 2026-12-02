@@ -17,7 +17,7 @@ composer ci            # Run all checks (lint + analyse + test:coverage)
 
 ## Code Standards
 
-- **PHP 8.2+** with `declare(strict_types=1)` in every file
+- **PHP 8.3+** with `declare(strict_types=1)` in every file
 - **PSR-12** coding style, enforced by PHP CS Fixer
 - **Psalm level 4** static analysis must pass with zero errors
 - **60% minimum test coverage**, enforced in CI
@@ -42,4 +42,4 @@ composer ci            # Run all checks (lint + analyse + test:coverage)
 ## Git Workflow
 
 - All checks must pass before committing
-- CI runs lint, static analysis, and tests across PHP 8.2-8.5
+- CI runs lint, static analysis, and tests across PHP 8.3 to 8.6, on Linux and Windows
