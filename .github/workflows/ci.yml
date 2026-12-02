@@ -44,7 +44,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: mbstring, json, curl, pdo_sqlite
+          extensions: mbstring, json, curl, pdo_sqlite, fileinfo
           coverage: ${{ matrix.os == 'ubuntu-latest' && 'xdebug' || 'none' }}
       - run: composer install --prefer-dist --no-progress
       - name: Run the tests, holding the coverage floor
