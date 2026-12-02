@@ -205,6 +205,8 @@ if ($status->isCompleted()) {
 }
 ```
 
+A job that fails is recorded as failed and, on a queue served by a worker, also fails for the worker, so it is retried as `--tries` says and lands in `failed_jobs` when every attempt fails. On the `sync` connection the failure is reported through `status()` only.
+
 The queue tracks jobs in the table that `queue.table` names, `papi_jobs` unless you change it,
 and keeps the answer's text (not its usage or tool calls). The package's migration, once
 [published](#installation), creates it with an `id` (UUID, primary key), `status`, `payload`,
@@ -224,4 +226,4 @@ Schedule::command('papi:prune-jobs --hours=48')->daily();
 
 - PHP 8.2+
 - Laravel 10, 11, or 12
-- `papi-ai/papi-core` ^0.15.4, and at least one provider package
+- `papi-ai/papi-core`, which Composer installs alongside, and at least one provider package
