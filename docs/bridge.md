@@ -224,6 +224,6 @@ Schedule::command('papi:prune-jobs --hours=48')->daily();
 
 ## Requirements
 
-- PHP 8.2+
+- PHP 8.3+
 - Laravel 10, 11, or 12
 - `papi-ai/papi-core`, which Composer installs alongside, and at least one provider package
